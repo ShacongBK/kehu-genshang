@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>客户跟进</title>
+<meta name="theme-color" content="#0E7A5E">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="客户跟进">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+:root {
+  --green: #0E7A5E;
+  --green2: #149E76;
+  --bg: #F4F6F5;
+  --ink: #22312C;
+  --muted: #7C8A85;
+  --faint: #98A39F;
+  --line: #E3E8E6;
+  --red: #C93A3A;
+  --amber: #B96A00;
+}
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+#app { max-width: 520px; margin: 0 auto; min-height: 100vh; padding-bottom: 64px; }
+.view { display: none; }
+.view.active { display: block; animation: fadein .18s ease; }
+@keyframes fadein { from { opacity: .4; } to { opacity: 1; } }
+
+/* 顶部返回条（子页面） */
+.topbar {
+  position: sticky; top: 0; z-index: 40;
+  display: flex; align-items: center;
+  background: var(--green); color: #fff;
+  padding: 0 12px; height: 48px;
+}
+.topbar .back { color: #fff; text-decoration: none; font-size: 22px; padding: 6px 10px 6px 0; line-height: 1; }
+.topbar-title { flex: 1; text-align: center; font-size: 16px; padding-right: 44px; }
+
+/* 绿色头部 */
+.head { background: linear-gradient(165deg, #0C6B52, #149E76); color: #fff; padding: 22px 24px 40px; }
+.head-date { font-size: 13px; opacity: .85; }
+.head-title { font-size: 22px; font-weight: 600; margin-top: 6px; }
+.head-name { font-size: 24px; font-weight: 600; }
+.head-badges { margin-top: 10px; }
+.badge-light { background: rgba(255,255,255,.22); color: #fff; }
+.badge-overdue { background: rgba(201,58,58,.85); }
+.status-row {
+  margin-top: 14px; display: flex; justify-content: space-between; align-items: center;
+  background: rgba(255,255,255,.15); border-radius: 12px; padding: 10px 14px;
+}
+.status-label { font-size: 14px; }
+.status-select {
+  background: rgba(255,255,255,.95); border: none; border-radius: 8px;
+  color: var(--ink); font-size: 14px; padding: 6px 10px;
+}
+
+/* KPI 统计块 */
+.kpis { display: flex; flex-wrap: wrap; margin: -26px 10px 0; position: relative; z-index: 2; }
+.kpi {
+  width: calc(50% - 12px); background: #fff; border-radius: 14px;
+  padding: 14px 0; text-align: center; margin: 0 6px 12px;
+  box-shadow: 0 2px 10px rgba(16,60,45,.06);
+}
+#stats-kpis .kpi { width: calc(33.333% - 12px); }
+.kpi-num { font-size: 26px; font-weight: 700; color: var(--green); line-height: 1.2; }
+.kpi-num.red { color: var(--red); }
+.kpi-num.zero { color: var(--faint); }
+.kpi-label { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+/* 卡片 */
+.card { background: #fff; border-radius: 16px; margin: 12px 16px; padding: 16px 18px; box-shadow: 0 2px 10px rgba(16,60,45,.05); }
+.card-title { font-size: 15px; font-weight: 600; margin-bottom: 10px; }
+.section-title { font-size: 13px; color: var(--muted); margin: 18px 20px 8px; }
+.tip { font-size: 11px; color: var(--faint); font-weight: 400; margin-left: 6px; }
+
+/* 徽章 */
+.badge {
+  display: inline-block; font-size: 11px; line-height: 1.4;
+  padding: 2px 8px; border-radius: 6px; background: #F1F2F4; color: #6B7280;
+  margin-left: 6px;
+}
+.badge:first-child { margin-left: 0; }
+
+/* 按钮 */
+.btn {
+  display: block; width: 100%; border: none; border-radius: 12px;
+  text-align: center; font-size: 16px; padding: 12px 0; margin-top: 10px;
+  cursor: pointer; background: #fff; color: var(--ink); font-family: inherit;
+}
+.btn:active { opacity: .85; }
+.btn-primary { background: var(--green); color: #fff; }
+.btn-plain { background: #fff; color: var(--green); border: 1px solid var(--green); }
+.btn-danger { background: #fff; color: var(--red); border: 1px solid var(--red); }
+.save-btn { margin-top: 18px; }
+
+/* 今日任务 */
+.task-top { display: flex; justify-content: space-between; align-items: center; }
+.task-name { font-size: 18px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 58%; }
+.task-mid { margin-top: 8px; }
+.task-last {
+  margin-top: 8px; font-size: 13px; color: var(--muted);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+
+/* 搜索与筛选 */
+.searchbar { margin: 12px 16px 0; }
+.searchbar input {
+  width: 100%; border: none; border-radius: 24px; height: 44px;
+  padding: 0 20px; font-size: 16px; background: #fff;
+  box-shadow: 0 2px 10px rgba(16,60,45,.05);
+}
+.chiprow {
+  display: flex; overflow-x: auto; padding: 10px 16px 2px;
+  white-space: nowrap; -webkit-overflow-scrolling: touch;
+}
+.chiprow::-webkit-scrollbar { display: none; }
+.chip {
+  display: inline-block; flex-shrink: 0; font-size: 13px;
+  padding: 6px 14px; border-radius: 18px; background: #fff;
+  color: var(--muted); border: 1px solid var(--line);
+  margin-right: 8px; cursor: pointer;
+}
+.chip-on { background: var(--green); color: #fff; border-color: var(--green); }
+
+/* 客户列表 */
+.cust-top { display: flex; justify-content: space-between; align-items: center; }
+.cust-name { font-size: 18px; font-weight: 600; }
+.cust-mid { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; }
+.cust-phone { font-size: 13px; color: var(--muted); }
+.cust-bottom { display: flex; justify-content: space-between; margin-top: 8px; font-size: 12px; color: var(--faint); }
+.fab {
+  position: fixed; right: 20px; bottom: 88px; z-index: 30;
+  background: var(--green); color: #fff; border: none; font-size: 15px;
+  padding: 12px 20px; border-radius: 26px;
+  box-shadow: 0 6px 18px rgba(14,122,94,.4); cursor: pointer; font-family: inherit;
+}
+
+/* 详情页操作行 */
+.actions {
+  display: flex; background: #fff; margin: -22px 16px 12px; border-radius: 16px;
+  position: relative; z-index: 2; box-shadow: 0 2px 10px rgba(16,60,45,.05);
+}
+.act {
+  flex: 1; text-align: center; padding: 12px 0; font-size: 13px;
+  color: var(--ink); text-decoration: none; border-right: 1px solid #F0F2F1; cursor: pointer;
+}
+.act:last-child { border-right: none; }
+.act-main { color: var(--green); font-weight: 600; font-size: 15px; }
+
+/* 信息行 */
+.info-row { display: flex; padding: 10px 0; border-bottom: 1px solid #F4F6F5; }
+.info-row:last-child { border-bottom: none; }
+.info-block { padding: 10px 0; border-bottom: 1px solid #F4F6F5; }
+.info-block:last-child { border-bottom: none; }
+.info-k { width: 110px; flex-shrink: 0; color: var(--muted); font-size: 14px; }
+.info-v { flex: 1; color: var(--ink); word-break: break-all; font-size: 14px; }
+.info-block .info-v { margin-top: 4px; }
+.info-link { color: var(--green); text-decoration: none; }
+
+/* 跟进时间线 */
+.fl-top { display: flex; align-items: center; flex-wrap: wrap; }
+.fl-date { font-size: 12px; color: var(--muted); margin-right: 8px; }
+.fl-next { margin-left: 8px; font-size: 12px; color: var(--amber); }
+.fl-del { margin-left: auto; font-size: 14px; color: var(--faint); padding: 2px 6px; cursor: pointer; }
+.fl-content { margin-top: 8px; font-size: 14px; word-break: break-all; }
+
+/* 表单 */
+.f-row { display: flex; align-items: center; padding: 10px 0; border-bottom: 1px solid #F4F6F5; }
+.f-row:last-child { border-bottom: none; }
+.f-row.wrap { flex-wrap: wrap; }
+.f-block { padding: 10px 0; border-bottom: 1px solid #F4F6F5; }
+.f-block:last-child { border-bottom: none; }
+.f-label { width: 96px; flex-shrink: 0; color: var(--muted); font-size: 14px; padding-right: 10px; }
+.f-block .f-label { display: block; width: auto; padding: 0; }
+.req { color: var(--red); font-style: normal; }
+.f-row input, .f-block input, .f-block textarea {
+  flex: 1; border: none; outline: none; font-size: 16px;
+  background: transparent; color: var(--ink); padding: 4px 0; font-family: inherit;
+}
+.f-block input, .f-block textarea { width: 100%; }
+textarea { resize: none; line-height: 1.5; }
+.f-row select {
+  flex: 1; border: none; outline: none; font-size: 16px;
+  background: transparent; color: var(--ink); padding: 4px 0;
+}
+input[type="date"] { -webkit-appearance: none; appearance: none; min-height: 26px; }
+.f-clear { margin-left: 8px; font-size: 12px; color: var(--red); text-decoration: none; cursor: pointer; flex-shrink: 0; }
+.fhead { font-size: 15px; color: var(--green); font-weight: 600; }
+.del-zone { border: 1px dashed var(--line); box-shadow: none; }
+.import-text {
+  width: 100%; border: 1px solid var(--line); border-radius: 10px;
+  padding: 10px; font-size: 14px; margin-top: 10px; background: var(--bg);
+  font-family: inherit;
+}
+
+/* 统计条 */
+.bar-row { margin-bottom: 12px; }
+.bar-row:last-child { margin-bottom: 0; }
+.bar-head { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 5px; }
+.bar-name { color: var(--ink); }
+.bar-val { color: var(--muted); }
+.bar-track { background: #EDF1EF; border-radius: 6px; height: 10px; overflow: hidden; }
+.bar-fill { height: 10px; border-radius: 6px; background: var(--green); }
+.bar-empty { font-size: 13px; color: var(--faint); text-align: center; padding: 10px 0; }
+
+/* 底部导航 */
+.tabbar {
+  position: fixed; left: 0; right: 0; bottom: 0; background: #fff;
+  border-top: 1px solid var(--line); display: flex; z-index: 50;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.tabbar a { flex: 1; text-align: center; padding: 9px 0 7px; font-size: 12px; color: var(--faint); text-decoration: none; }
+.tabbar a.on { color: var(--green); font-weight: 600; }
+body.sub .tabbar { display: none; }
+
+/* 其他 */
+.empty { text-align: center; padding: 60px 40px; color: var(--faint); }
+.empty-icon { font-size: 44px; margin-bottom: 10px; }
+.empty-text { font-size: 16px; color: #5F6E68; margin-bottom: 6px; }
+.empty-sub { font-size: 13px; }
+.about-line { font-size: 14px; margin: 6px 0; }
+.about-line.muted { color: var(--muted); font-size: 13px; }
+.bottom-space { height: 40px; }
+#toast {
+  position: fixed; left: 50%; bottom: 100px; transform: translateX(-50%) translateY(20px);
+  background: rgba(20,40,33,.92); color: #fff; font-size: 14px;
+  padding: 10px 22px; border-radius: 24px; opacity: 0; pointer-events: none;
+  transition: all .25s; z-index: 99; max-width: 80vw;
+}
+#toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- 今日待跟进 -->
+  <div class="view" id="view-today">
+    <div class="head">
+      <div class="head-date" id="today-date"></div>
+      <div class="head-title">今天该跟进谁？</div>
+    </div>
+    <div class="kpis" id="today-kpis"></div>
+    <div class="section-title">跟进任务<span class="tip">任务由"下次跟进日期"自动排出</span></div>
+    <div id="today-list"></div>
+  </div>
+
+  <!-- 客户列表 -->
+  <div class="view" id="view-list">
+    <div class="searchbar">
+      <input id="list-kw" placeholder="搜索姓名 / 电话 / 微信" oninput="onKw(this.value)">
+    </div>
+    <div class="chiprow" id="status-chips"></div>
+    <div class="chiprow" id="type-chips"></div>
+    <div class="chiprow" id="channel-chips"></div>
+    <div id="list-items"></div>
+    <button class="fab" onclick="location.hash='#/edit'">＋ 新客户</button>
+  </div>
+
+  <!-- 客户详情 -->
+  <div class="view" id="view-detail"></div>
+
+  <!-- 新增/编辑客户 -->
+  <div class="view" id="view-edit"></div>
+
+  <!-- 记跟进 -->
+  <div class="view" id="view-follow"></div>
+
+  <!-- 统计 -->
+  <div class="view" id="view-stats">
+    <div class="section-title" style="margin-top:14px">总览</div>
+    <div class="kpis" style="margin-top:0" id="stats-kpis"></div>
+    <div class="card" id="stats-status"></div>
+    <div class="card" id="stats-channel"></div>
+    <div class="card" id="stats-level"></div>
+    <div class="bottom-space"></div>
+  </div>
+
+  <!-- 设置 -->
+  <div class="view" id="view-settings"></div>
+</div>
+
+<nav class="tabbar" id="tabbar">
+  <a href="#/today" data-tab="today">今日</a>
+  <a href="#/list" data-tab="list">客户</a>
+  <a href="#/stats" data-tab="stats">统计</a>
+  <a href="#/settings" data-tab="settings">设置</a>
+</nav>
+<div id="toast"></div>
+
+<script>
+'use strict'
+// ==================== 数据层 ====================
+// 所有数据只存在本机浏览器 localStorage 里，不上传任何服务器
+var APP_VER = 'v1.0'
+var DB_KEY = 'crm_data_v1'
+
+var STATUS_LIST = [
+  { value: 'new', label: '新进线', color: '#2563EB', bg: '#EAF0FD' },
+  { value: 'following', label: '跟进中', color: '#B96A00', bg: '#FFF4E5' },
+  { value: 'viewed', label: '已带看', color: '#7C3AED', bg: '#F3ECFD' },
+  { value: 'revisited', label: '已复访', color: '#C026D3', bg: '#FBEBFD' },
+  { value: 'deal', label: '已成交', color: '#0E7A5E', bg: '#E9F6F1' },
+  { value: 'lost', label: '已流失', color: '#6B7280', bg: '#F1F2F4' }
+]
+var METHODS = ['电话', '微信', '带看', '面谈', '其他']
+var CHANNELS = ['安居客', '贝壳', '58同城', '抖音', '小红书', '视频号', '门店进线', '老客转介绍', '朋友介绍', '电话陌拜', '其他']
+var LEVELS = [
+  { value: 'A', label: 'A 重点', color: '#E5484D', bg: '#FDECEC' },
+  { value: 'B', label: 'B 一般', color: '#2563EB', bg: '#EAF0FD' },
+  { value: 'C', label: 'C 弱意向', color: '#6B7280', bg: '#F1F2F4' }
+]
+
+var db = load()
+
+function load() {
+  try {
+    var raw = localStorage.getItem(DB_KEY)
+    if (raw) {
+      var d = JSON.parse(raw)
+      if (d && Array.isArray(d.customers) && Array.isArray(d.followups)) return d
+    }
+  } catch (e) {}
+  return { customers: [], followups: [] }
+}
+
+function save() {
+  try {
+    localStorage.setItem(DB_KEY, JSON.stringify(db))
+  } catch (e) {
+    alert('保存失败：手机存储空间不足？请先导出备份，不要丢失数据！')
+  }
+}
+
+function genId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
+}
+
+// ==================== 工具函数 ====================
+function pad(n) { return n < 10 ? '0' + n : '' + n }
+function dateStr(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) }
+function now() { var d = new Date(); return dateStr(d) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) }
+function addDays(ds, n) { var d = ds ? new Date(ds.replace(/-/g, '/')) : new Date(); d.setDate(d.getDate() + n); return dateStr(d) }
+function diffDays(ds) {
+  if (!ds) return null
+  var d = new Date(ds.replace(/-/g, '/'))
+  var t = new Date()
+  var today = new Date(t.getFullYear(), t.getMonth(), t.getDate())
+  var dd = new Date(d.getFullYear(), d.getMonth(), d.getDate())
+  return Math.round((dd - today) / 86400000)
+}
+function humanDiff(ds) {
+  var n = diffDays(ds)
+  if (n === null) return '未排期'
+  if (n === 0) return '今天'
+  if (n < 0) return '已逾期 ' + (-n) + ' 天'
+  return n + ' 天后'
+}
+function monthPrefix() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) }
+function tsName() {
+  var d = new Date()
+  return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes())
+}
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+  })
+}
+function statusInfo(v) {
+  return STATUS_LIST.find(function (s) { return s.value === v }) || { label: v || '未知', color: '#6B7280', bg: '#F1F2F4' }
+}
+function statusLabel(v) { return statusInfo(v).label }
+function typeLabel(v) {
+  if (v === 'new') return '新房'
+  if (v === 'second') return '二手'
+  if (v === 'rent') return '租房'
+  return '未知'
+}
+function levelInfo(v) { return LEVELS.find(function (l) { return l.value === v }) || LEVELS[1] }
+
+var toastTimer = null
+function toast(msg) {
+  var t = document.getElementById('toast')
+  t.textContent = msg
+  t.classList.add('show')
+  clearTimeout(toastTimer)
+  toastTimer = setTimeout(function () { t.classList.remove('show') }, 1600)
+}
+
+function copyText(t, cb) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(t).then(cb).catch(function () { fallbackCopy(t, cb) })
+  } else {
+    fallbackCopy(t, cb)
+  }
+}
+function fallbackCopy(t, cb) {
+  var ta = document.createElement('textarea')
+  ta.value = t
+  document.body.appendChild(ta)
+  ta.select()
+  try { document.execCommand('copy'); cb() } catch (e) { toast('复制失败，请手动选择复制') }
+  ta.remove()
+}
+
+// ==================== 路由 ====================
+var filters = { kw: '', type: 'all', status: 'all', channel: 'all' }
+
+function parseHash() {
+  var h = location.hash.replace(/^#\/?/, '')
+  var i = h.indexOf('/')
+  if (i === -1) return { name: h || 'today', arg: '' }
+  return { name: h.slice(0, i), arg: decodeURIComponent(h.slice(i + 1)) }
+}
+
+var VIEW_MAP = {
+  today: ['view-today', 'today'],
+  list: ['view-list', 'list'],
+  stats: ['view-stats', 'stats'],
+  settings: ['view-settings', 'settings'],
+  detail: ['view-detail', ''],
+  edit: ['view-edit', ''],
+  follow: ['view-follow', '']
+}
+
+function router() {
+  var h = parseHash()
+  var entry = VIEW_MAP[h.name] || VIEW_MAP.today
+  var name = VIEW_MAP[h.name] ? h.name : 'today'
+  document.querySelectorAll('.view').forEach(function (v) { v.classList.remove('active') })
+  document.getElementById(entry[0]).classList.add('active')
+  document.body.classList.toggle('sub', entry[1] === '')
+  document.querySelectorAll('#tabbar a').forEach(function (a) {
+    a.classList.toggle('on', a.dataset.tab === entry[1])
+  })
+  if (name === 'today') renderToday()
+  else if (name === 'list') renderList()
+  else if (name === 'stats') renderStats()
+  else if (name === 'settings') renderSettings()
+  else if (name === 'detail') renderDetail(h.arg)
+  else if (name === 'edit') renderEdit(h.arg)
+  else if (name === 'follow') renderFollow(h.arg)
+  window.scrollTo(0, 0)
+}
+window.addEventListener('hashchange', router)
+
+function goBack() {
+  if (history.length > 1) history.back()
+  else location.hash = '#/list'
+}
+
+function topbar(title) {
+  return '<div class="topbar"><a class="back" onclick="goBack()">‹ 返回</a><div class="topbar-title">' + esc(title) + '</div></div>'
+}
+
+// ==================== 今日待跟进 ====================
+function renderToday() {
+  var today = dateStr(new Date())
+  var wd = '日一二三四五六'[new Date().getDay()]
+  document.getElementById('today-date').textContent = today + ' · 星期' + wd
+  var customers = db.customers
+  var active = customers.filter(function (c) { return c.status !== 'deal' && c.status !== 'lost' })
+  var tasks = active.filter(function (c) { return !c.nextDate || c.nextDate <= today }).map(function (c) {
+    var fs = db.followups.filter(function (f) { return f.customerId === c.id })
+      .sort(function (a, b) { return (b.date || '').localeCompare(a.date || '') })
+    return { c: c, overdue: c.nextDate ? diffDays(c.nextDate) : null, last: fs[0] }
+  })
+  tasks.sort(function (a, b) {
+    function rank(x) { return x.overdue === null ? 2 : (x.overdue < 0 ? 0 : 1) }
+    if (rank(a) !== rank(b)) return rank(a) - rank(b)
+    if (rank(a) === 0) return a.c.nextDate < b.c.nextDate ? -1 : 1
+    if (rank(a) === 2) return (a.c.createdAt || '') < (b.c.createdAt || '') ? -1 : 1
+    return 0
+  })
+  var overdueCount = tasks.filter(function (t) { return t.overdue !== null && t.overdue < 0 }).length
+  var kpis = [
+    [tasks.length, '今日待跟进', ''],
+    [overdueCount, '已逾期', 'red'],
+    [customers.length, '客户总数', ''],
+    [customers.filter(function (c) { return c.status === 'deal' }).length, '累计成交', '']
+  ]
+  document.getElementById('today-kpis').innerHTML = kpis.map(function (k) {
+    return '<div class="kpi"><div class="kpi-num ' + k[2] + '">' + k[0] + '</div><div class="kpi-label">' + k[1] + '</div></div>'
+  }).join('')
+
+  var box = document.getElementById('today-list')
+  if (tasks.length === 0) {
+    box.innerHTML = '<div class="empty"><div class="empty-icon">🎉</div><div class="empty-text">今天没有待跟进的客户</div><div class="empty-sub">去「客户」页点右下角"＋ 新客户"，录入后会自动排到今天</div></div>'
+    return
+  }
+  box.innerHTML = tasks.map(function (t) {
+    var c = t.c
+    var badge
+    if (t.overdue === null) badge = '<span class="badge" style="background:#FFF4E5;color:#B96A00">未排期</span>'
+    else if (t.overdue < 0) badge = '<span class="badge" style="background:#FDECEC;color:#C93A3A">' + humanDiff(c.nextDate) + '</span>'
+    else badge = '<span class="badge" style="background:#E9F6F1;color:#0E7A5E">' + humanDiff(c.nextDate) + '</span>'
+    var st = statusInfo(c.status)
+    var lv = levelInfo(c.level)
+    var lastLine = t.last ? ('上次' + esc(t.last.method) + '：' + esc(t.last.content)) : '还没有跟进记录'
+    return '<div class="card task" onclick="location.hash=\'#/detail/' + c.id + '\'">' +
+      '<div class="task-top"><span class="task-name">' + esc(c.name || '(未命名)') + '</span>' + badge + '</div>' +
+      '<div class="task-mid">' +
+      '<span class="badge" style="color:' + st.color + ';background:' + st.bg + '">' + st.label + '</span>' +
+      '<span class="badge">' + typeLabel(c.type) + '</span>' +
+      '<span class="badge" style="color:' + lv.color + ';background:' + lv.bg + '">' + lv.value + ' 级</span>' +
+      '</div>' +
+      '<div class="task-last">' + lastLine + '</div>' +
+      '</div>'
+  }).join('')
+}
+
+// ==================== 客户列表 ====================
+function chipHtml(key, val, label) {
+  return '<span class="chip' + (filters[key] === val ? ' chip-on' : '') + '" onclick="setFilter(\'' + key + '\',\'' + esc(val) + '\')">' + esc(label) + '</span>'
+}
+
+function setFilter(key, val) { filters[key] = val; renderList() }
+function onKw(v) { filters.kw = v; renderList() }
+
+function renderList() {
+  var kwl = filters.kw.toLowerCase()
+  var list = db.customers.filter(function (c) {
+    if (filters.type !== 'all' && c.type !== filters.type) return false
+    if (filters.status !== 'all' && c.status !== filters.status) return false
+    if (filters.channel !== 'all' && c.channel !== filters.channel) return false
+    if (kwl) {
+      var s = ((c.name || '') + ' ' + (c.phone || '') + ' ' + (c.wechat || '')).toLowerCase()
+      if (s.indexOf(kwl) === -1) return false
+    }
+    return true
+  }).sort(function (a, b) { return (b.updatedAt || '').localeCompare(a.updatedAt || '') })
+
+  document.getElementById('status-chips').innerHTML =
+    [['all', '全部状态']].concat(STATUS_LIST.map(function (s) { return [s.value, s.label] }))
+      .map(function (p) { return chipHtml('status', p[0], p[1]) }).join('')
+  document.getElementById('type-chips').innerHTML =
+    [['all', '全部'], ['new', '新房'], ['second', '二手'], ['rent', '租房']]
+      .map(function (p) { return chipHtml('type', p[0], p[1]) }).join('')
+  document.getElementById('channel-chips').innerHTML =
+    [['all', '全部渠道']].concat(CHANNELS.map(function (c) { return [c, c] }))
+      .map(function (p) { return chipHtml('channel', p[0], p[1]) }).join('')
+
+  var box = document.getElementById('list-items')
+  if (list.length === 0) {
+    box.innerHTML = '<div class="empty"><div class="empty-icon">🔍</div><div class="empty-text">没有符合条件的客户</div><div class="empty-sub">换个筛选条件，或点右下角"＋ 新客户"添加</div></div>'
+    return
+  }
+  var today = dateStr(new Date())
+  box.innerHTML = list.map(function (c) {
+    var st = statusInfo(c.status)
+    var lv = levelInfo(c.level)
+    var od = c.nextDate && c.nextDate < today
+    return '<div class="card cust" onclick="location.hash=\'#/detail/' + c.id + '\'">' +
+      '<div class="cust-top"><span class="cust-name">' + esc(c.name || '(未命名)') + '</span><span>' +
+      '<span class="badge">' + typeLabel(c.type) + '</span>' +
+      '<span class="badge" style="color:' + lv.color + ';background:' + lv.bg + '">' + lv.value + ' 级</span>' +
+      (od ? '<span class="badge" style="background:#FDECEC;color:#C93A3A">已逾期</span>' : '') +
+      '</span></div>' +
+      '<div class="cust-mid"><span class="cust-phone">' + esc(c.phone || '未留电话') + '</span>' +
+      '<span class="badge" style="color:' + st.color + ';background:' + st.bg + '">' + st.label + '</span></div>' +
+      '<div class="cust-bottom"><span>' + esc(c.channel || '未知渠道') + '</span>' +
+      '<span>' + (c.nextDate ? '下次跟进：' + esc(humanDiff(c.nextDate)) : '') + '</span></div>' +
+      '</div>'
+  }).join('')
+}
+
+// ==================== 客户详情 ====================
+function infoRow(k, v, raw) {
+  return '<div class="info-row"><span class="info-k">' + k + '</span><span class="info-v">' + (raw ? v : esc(v)) + '</span></div>'
+}
+function infoBlock(k, v) {
+  if (!v) return ''
+  return '<div class="info-block"><div class="info-k">' + k + '</div><div class="info-v">' + esc(v) + '</div></div>'
+}
+
+function renderDetail(id) {
+  var box = document.getElementById('view-detail')
+  var c = db.customers.find(function (x) { return x.id === id })
+  if (!c) {
+    box.innerHTML = topbar('客户详情') + '<div class="empty"><div class="empty-text">客户不存在，可能已删除</div></div>'
+    return
+  }
+  var st = statusInfo(c.status)
+  var lv = levelInfo(c.level)
+  var od = c.nextDate && c.nextDate < dateStr(new Date())
+  var fs = db.followups.filter(function (f) { return f.customerId === id })
+    .sort(function (a, b) { return (b.date || '').localeCompare(a.date || '') })
+  var statusOptions = STATUS_LIST.map(function (s) {
+    return '<option value="' + s.value + '"' + (s.value === c.status ? ' selected' : '') + '>' + s.label + '</option>'
+  }).join('')
+  var followHtml = fs.length === 0
+    ? '<div class="empty"><div class="empty-text">还没有跟进记录</div><div class="empty-sub">点上方"记跟进"，写下第一次联系</div></div>'
+    : fs.map(function (f) {
+      return '<div class="card fl">' +
+        '<div class="fl-top"><span class="fl-date">' + esc((f.date || '').slice(0, 10)) + '</span>' +
+        '<span class="badge" style="background:#E9F6F1;color:#0E7A5E">' + esc(f.method) + '</span>' +
+        (f.nextDate ? '<span class="fl-next">下次 ' + esc(humanDiff(f.nextDate)) + '</span>' : '') +
+        '<span class="fl-del" onclick="deleteFollow(\'' + f.id + '\')">✕</span></div>' +
+        '<div class="fl-content">' + esc(f.content) + '</div>' +
+        '</div>'
+    }).join('')
+  box.innerHTML =
+    topbar('客户详情') +
+    '<div class="head">' +
+    '<div class="head-name">' + esc(c.name || '(未命名)') + '</div>' +
+    '<div class="head-badges">' +
+    '<span class="badge badge-light">' + typeLabel(c.type) + '</span>' +
+    '<span class="badge badge-light">' + lv.value + ' 级</span>' +
+    '<span class="badge badge-light' + (od ? ' badge-overdue' : '') + '">下次：' + esc(c.nextDate ? humanDiff(c.nextDate) : '未排期') + '</span>' +
+    '</div>' +
+    '<div class="status-row"><span class="status-label">状态</span>' +
+    '<select class="status-select" onchange="onStatusChange(\'' + c.id + '\', this.value)">' + statusOptions + '</select></div>' +
+    '</div>' +
+    '<div class="actions">' +
+    '<a class="act act-main" href="#/follow/' + c.id + '">记跟进</a>' +
+    (c.phone
+      ? '<a class="act" href="tel:' + esc(c.phone) + '">打电话</a>'
+      : '<a class="act" onclick="toast(\'未留电话\')">打电话</a>') +
+    '<a class="act" onclick="copyWechat(\'' + c.id + '\')">复制微信</a>' +
+    '<a class="act" href="#/edit/' + c.id + '">编辑</a>' +
+    '</div>' +
+    '<div class="card">' +
+    infoRow('电话', c.phone ? '<a class="info-link" href="tel:' + esc(c.phone) + '">' + esc(c.phone) + '</a>' : '未留电话', true) +
+    infoRow('微信', c.wechat || '未留微信') +
+    infoRow('渠道', c.channel || '未知渠道') +
+    infoRow('预算', c.budget || '未填写') +
+    infoBlock('购房需求', c.needs) +
+    infoBlock('意向楼盘 / 房源', c.listings) +
+    infoBlock('备注', c.remark) +
+    infoRow('建档时间', (c.createdAt || '').slice(0, 10)) +
+    '</div>' +
+    '<div class="section-title">跟进记录<span class="tip">点 ✕ 删除</span></div>' +
+    followHtml +
+    '<div class="card del-zone"><a class="btn btn-danger" onclick="deleteCustomer(\'' + c.id + '\')">删除客户（连同全部跟进记录）</a></div>' +
+    '<div class="bottom-space"></div>'
+}
+
+function onStatusChange(id, val) {
+  var c = db.customers.find(function (x) { return x.id === id })
+  if (c) { c.status = val; c.updatedAt = now(); save() }
+  renderDetail(id)
+  toast('状态已更新')
+}
+function copyWechat(id) {
+  var c = db.customers.find(function (x) { return x.id === id })
+  if (!c || !c.wechat) { toast('未留微信号'); return }
+  copyText(c.wechat, function () { toast('微信号已复制：' + c.wechat) })
+}
+function deleteCustomer(id) {
+  var c = db.customers.find(function (x) { return x.id === id })
+  var name = c ? (c.name || '该客户') : '该客户'
+  if (!confirm('确定删除「' + name + '」及全部跟进记录？删除后不可恢复。')) return
+  db.customers = db.customers.filter(function (x) { return x.id !== id })
+  db.followups = db.followups.filter(function (f) { return f.customerId !== id })
+  save()
+  toast('已删除')
+  location.hash = '#/list'
+}
+function deleteFollow(id) {
+  if (!confirm('删除这条跟进记录？')) return
+  db.followups = db.followups.filter(function (f) { return f.id !== id })
+  save()
+  renderDetail(parseHash().arg)
+  toast('已删除')
+}
+
+// ==================== 新增/编辑客户 ====================
+var editTemp = { type: 'new', level: 'B' }
+
+function renderEdit(id) {
+  var box = document.getElementById('view-edit')
+  var c = id ? db.customers.find(function (x) { return x.id === id }) : null
+  if (id && !c) {
+    box.innerHTML = topbar('客户信息') + '<div class="empty"><div class="empty-text">客户不存在，可能已删除</div></div>'
+    return
+  }
+  var v = c || { type: 'new', level: 'B', channel: '安居客', status: 'new' }
+  editTemp = { type: v.type, level: v.level }
+  var chans = (v.channel && CHANNELS.indexOf(v.channel) === -1) ? [v.channel].concat(CHANNELS) : CHANNELS
+  box.innerHTML =
+    topbar(c ? '编辑客户' : '新增客户') +
+    '<div class="card form">' +
+    '<div class="f-row"><span class="f-label">称呼 <i class="req">*</i></span><input id="e-name" placeholder="如：王先生 / 李姐" value="' + esc(v.name || '') + '"></div>' +
+    '<div class="f-row"><span class="f-label">电话</span><input id="e-phone" placeholder="手机号或座机" value="' + esc(v.phone || '') + '"></div>' +
+    '<div class="f-row"><span class="f-label">微信</span><input id="e-wechat" placeholder="微信号" value="' + esc(v.wechat || '') + '"></div>' +
+    '</div>' +
+    '<div class="card form">' +
+    '<div class="f-row wrap" id="edit-types"><span class="f-label">类型</span>' +
+    '<span class="chip' + (v.type === 'new' ? ' chip-on' : '') + '" data-v="new" onclick="setEditType(\'new\')">新房</span>' +
+    '<span class="chip' + (v.type === 'second' ? ' chip-on' : '') + '" data-v="second" onclick="setEditType(\'second\')">二手</span>' +
+    '<span class="chip' + (v.type === 'rent' ? ' chip-on' : '') + '" data-v="rent" onclick="setEditType(\'rent\')">租房</span>' +
+    '</div>' +
+    '<div class="f-row wrap" id="edit-levels"><span class="f-label">级别</span>' +
+    LEVELS.map(function (l) {
+      return '<span class="chip' + (v.level === l.value ? ' chip-on' : '') + '" data-v="' + l.value + '" onclick="setEditLevel(\'' + l.value + '\')">' + l.label + '</span>'
+    }).join('') +
+    '</div>' +
+    '<div class="f-row"><span class="f-label">渠道</span><select id="e-channel">' +
+    chans.map(function (ch) { return '<option' + (v.channel === ch ? ' selected' : '') + '>' + esc(ch) + '</option>' }).join('') +
+    '</select></div>' +
+    '<div class="f-row"><span class="f-label">状态</span><select id="e-status">' +
+    STATUS_LIST.map(function (s) {
+      return '<option value="' + s.value + '"' + (v.status === s.value ? ' selected' : '') + '>' + s.label + '</option>'
+    }).join('') +
+    '</select></div>' +
+    '<div class="f-row"><span class="f-label">下次跟进</span><input type="date" id="e-next" value="' + (v.nextDate || '') + '"></div>' +
+    '</div>' +
+    '<div class="card form">' +
+    '<div class="f-block"><div class="f-label">预算</div><input id="e-budget" placeholder="如：150-200万" value="' + esc(v.budget || '') + '"></div>' +
+    '<div class="f-block"><div class="f-label">购房需求</div><textarea id="e-needs" rows="3" placeholder="区域、户型、面积、学区、楼层等，想到什么写什么">' + esc(v.needs || '') + '</textarea></div>' +
+    '<div class="f-block"><div class="f-label">意向楼盘 / 房源</div><textarea id="e-listings" rows="2" placeholder="如：万科森林公园、梅溪湖周边二手三房">' + esc(v.listings || '') + '</textarea></div>' +
+    '<div class="f-block"><div class="f-label">备注</div><textarea id="e-remark" rows="2" placeholder="家庭情况、决策人、忌讳等">' + esc(v.remark || '') + '</textarea></div>' +
+    '</div>' +
+    '<button class="btn btn-primary save-btn" onclick="saveEdit(\'' + (id || '') + '\')">保存</button>' +
+    (id ? '<button class="btn btn-danger save-btn" onclick="deleteCustomer(\'' + id + '\')">删除客户</button>' : '') +
+    '<div class="bottom-space"></div>'
+}
+
+function setEditType(val) {
+  editTemp.type = val
+  document.querySelectorAll('#edit-types .chip').forEach(function (ch) {
+    ch.classList.toggle('chip-on', ch.dataset.v === val)
+  })
+}
+function setEditLevel(val) {
+  editTemp.level = val
+  document.querySelectorAll('#edit-levels .chip').forEach(function (ch) {
+    ch.classList.toggle('chip-on', ch.dataset.v === val)
+  })
+}
+
+function saveEdit(id) {
+  function g(x) { var el = document.getElementById(x); return el ? el.value.trim() : '' }
+  var name = g('e-name')
+  if (!name) { toast('请填写客户称呼'); return }
+  var phone = g('e-phone')
+  if (phone && !/^[0-9\-+ ()一-龥]{5,30}$/.test(phone)) { toast('电话号码格式不对'); return }
+  var data = {
+    name: name,
+    phone: phone,
+    wechat: g('e-wechat'),
+    type: editTemp.type,
+    level: editTemp.level,
+    channel: g('e-channel'),
+    status: g('e-status'),
+    nextDate: g('e-next'),
+    budget: g('e-budget'),
+    needs: g('e-needs'),
+    listings: g('e-listings'),
+    remark: g('e-remark')
+  }
+  if (id) {
+    var c = db.customers.find(function (x) { return x.id === id })
+    if (c) Object.assign(c, data, { updatedAt: now() })
+  } else {
+    var nc = Object.assign({ id: genId(), createdAt: now(), updatedAt: now() }, data)
+    if (!nc.nextDate) nc.nextDate = dateStr(new Date()) // 新客户默认排到今天
+    db.customers.push(nc)
+    id = nc.id
+  }
+  save()
+  toast('已保存')
+  location.hash = '#/detail/' + id
+}
+
+// ==================== 记跟进 ====================
+function renderFollow(id) {
+  var box = document.getElementById('view-follow')
+  var c = db.customers.find(function (x) { return x.id === id })
+  if (!c) {
+    box.innerHTML = topbar('记跟进') + '<div class="empty"><div class="empty-text">客户不存在，可能已删除</div></div>'
+    return
+  }
+  var today = dateStr(new Date())
+  box.innerHTML =
+    topbar('记跟进') +
+    '<div class="card fhead">' + esc(c.name || '(未命名)') + ' · ' + typeLabel(c.type) + ' · ' + statusLabel(c.status) + '</div>' +
+    '<div class="card form">' +
+    '<div class="f-row"><span class="f-label">日期</span><input type="date" id="f-date" value="' + today + '"></div>' +
+    '<div class="f-row"><span class="f-label">方式</span><select id="f-method">' +
+    METHODS.map(function (m) { return '<option>' + m + '</option>' }).join('') +
+    '</select></div>' +
+    '<div class="f-block"><div class="f-label">内容 <i class="req">*</i></div>' +
+    '<textarea id="f-content" rows="4" placeholder="这次聊了什么？客户怎么说？下一步做什么？"></textarea></div>' +
+    '<div class="f-row"><span class="f-label">下次跟进</span><input type="date" id="f-next" value="' + addDays(today, 3) + '">' +
+    '<a class="f-clear" onclick="document.getElementById(\'f-next\').value=\'\'">不排期</a></div>' +
+    '</div>' +
+    '<button class="btn btn-primary save-btn" onclick="saveFollow(\'' + id + '\')">保存记录</button>' +
+    '<div class="bottom-space"></div>'
+}
+
+function saveFollow(id) {
+  var content = document.getElementById('f-content').value.trim()
+  if (!content) { toast('写几句跟进内容吧'); return }
+  var date = document.getElementById('f-date').value || dateStr(new Date())
+  var nextDate = document.getElementById('f-next').value
+  db.followups.push({
+    id: genId(),
+    customerId: id,
+    date: date + ' ' + now().slice(11),
+    method: document.getElementById('f-method').value,
+    content: content,
+    nextDate: nextDate
+  })
+  var c = db.customers.find(function (x) { return x.id === id })
+  if (c) {
+    if (nextDate) c.nextDate = nextDate
+    if (c.status === 'new') c.status = 'following' // 首次跟进后自动转"跟进中"
+    c.updatedAt = now()
+  }
+  save()
+  toast('已记录')
+  location.hash = '#/detail/' + id
+}
+
+// ==================== 统计 ====================
+function barsHtml(rows, unit, withDeal) {
+  if (rows.length === 0) return '<div class="bar-empty">暂无数据</div>'
+  var max = Math.max.apply(null, rows.map(function (r) { return r.count }))
+  if (max < 1) max = 1
+  return rows.map(function (r) {
+    var pct = Math.max((r.count / max * 100).toFixed(1), 2)
+    var extra = withDeal && r.extra ? ' · 成交 ' + r.extra : ''
+    return '<div class="bar-row">' +
+      '<div class="bar-head"><span class="bar-name">' + esc(r.name) + '</span>' +
+      '<span class="bar-val">' + r.count + (unit || '') + extra + '</span></div>' +
+      '<div class="bar-track"><div class="bar-fill" style="width:' + pct + '%"></div></div>' +
+      '</div>'
+  }).join('')
+}
+
+function renderStats() {
+  var month = monthPrefix()
+  var today = dateStr(new Date())
+  var customers = db.customers
+  var active = customers.filter(function (c) { return c.status !== 'deal' && c.status !== 'lost' })
+  var kpis = [
+    [customers.length, '客户总数'],
+    [customers.filter(function (c) { return (c.createdAt || '').slice(0, 7) === month }).length, '本月新增'],
+    [active.length, '跟进中'],
+    [customers.filter(function (c) { return c.status === 'deal' }).length, '累计成交'],
+    [db.followups.filter(function (f) { return (f.date || '').slice(0, 7) === month && f.method === '带看' }).length, '本月带看'],
+    [active.filter(function (c) { return c.nextDate && c.nextDate < today }).length, '已逾期']
+  ]
+  document.getElementById('stats-kpis').innerHTML = kpis.map(function (k) {
+    return '<div class="kpi"><div class="kpi-num' + (k[0] === 0 ? ' zero' : '') + '">' + k[0] + '</div><div class="kpi-label">' + k[1] + '</div></div>'
+  }).join('')
+
+  var stRows = STATUS_LIST.map(function (s) {
+    return { name: s.label, count: customers.filter(function (c) { return c.status === s.value }).length }
+  }).filter(function (r) { return r.count > 0 })
+  document.getElementById('stats-status').innerHTML = '<div class="card-title">状态分布</div>' + barsHtml(stRows, ' 个客户')
+
+  var chMap = {}
+  customers.forEach(function (c) {
+    var k = c.channel || '其他'
+    if (!chMap[k]) chMap[k] = { count: 0, deal: 0 }
+    chMap[k].count++
+    if (c.status === 'deal') chMap[k].deal++
+  })
+  var chRows = Object.keys(chMap).map(function (k) {
+    return { name: k, count: chMap[k].count, extra: chMap[k].deal }
+  }).sort(function (a, b) { return b.count - a.count })
+  document.getElementById('stats-channel').innerHTML = '<div class="card-title">渠道分布</div>' + barsHtml(chRows, ' 个客户', true)
+
+  var lvMap = {}
+  customers.forEach(function (c) { var k = (c.level || 'B') + ' 级'; lvMap[k] = (lvMap[k] || 0) + 1 })
+  var lvRows = Object.keys(lvMap).map(function (k) { return { name: k, count: lvMap[k] } })
+    .sort(function (a, b) { return b.count - a.count })
+  document.getElementById('stats-level').innerHTML = '<div class="card-title">客户级别</div>' + barsHtml(lvRows, ' 个客户')
+}
+
+// ==================== 设置 ====================
+function renderSettings() {
+  var box = document.getElementById('view-settings')
+  box.innerHTML =
+    '<div class="section-title" style="margin-top:14px">数据概况</div>' +
+    '<div class="card">' +
+    '<div class="about-line">客户 <b>' + db.customers.length + '</b> 位 · 跟进记录 <b>' + db.followups.length + '</b> 条</div>' +
+    '<div class="about-line muted">所有数据只保存在本机浏览器里，不上传任何服务器</div>' +
+    '</div>' +
+    '<div class="section-title">备份</div>' +
+    '<div class="card">' +
+    '<div class="about-line muted">建议每周备份一次；换手机、清理浏览器缓存前务必先备份，否则数据会丢</div>' +
+    '<button class="btn btn-primary" onclick="exportDownload()">下载备份文件</button>' +
+    '<button class="btn btn-plain" onclick="exportCopy()">复制备份文本</button>' +
+    '</div>' +
+    '<div class="section-title">恢复备份</div>' +
+    '<div class="card">' +
+    '<div class="about-line muted">换手机后：先把旧手机导出的备份文件发到新手机，再在这里导入</div>' +
+    '<button class="btn btn-plain" onclick="document.getElementById(\'import-file\').click()">从备份文件恢复</button>' +
+    '<input type="file" id="import-file" accept=".json,application/json,text/plain" style="display:none" onchange="importFromFile(this)">' +
+    '<textarea class="import-text" id="import-text" rows="3" placeholder="或把备份文本粘贴到这里"></textarea>' +
+    '<button class="btn btn-plain" onclick="importFromText()">粘贴导入</button>' +
+    '</div>' +
+    '<div class="section-title">危险操作</div>' +
+    '<div class="card del-zone"><button class="btn btn-danger" onclick="clearAllData()">清空全部数据</button></div>' +
+    '<div class="section-title">使用说明</div>' +
+    '<div class="card">' +
+    '<div class="about-line muted">· 客户状态：新进线 → 跟进中 → 已带看 → 已复访 → 已成交 / 已流失</div>' +
+    '<div class="about-line muted">· 「今日」页的任务来自"下次跟进日期"：到期或逾期自动出现，逾期标红</div>' +
+    '<div class="about-line muted">· 新客户默认排到今天；首次记跟进后状态自动变为"跟进中"</div>' +
+    '<div class="about-line muted">· 级别：A 重点 / B 一般 / C 弱意向</div>' +
+    '<div class="about-line muted">· 电脑打开同一网址是另一份数据，与手机互不相通（本工具没有服务器）</div>' +
+    '<div class="about-line muted">' + APP_VER + ' · 个人自用工具</div>' +
+    '</div>' +
+    '<div class="bottom-space"></div>'
+}
+
+function exportDownload() {
+  var blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' })
+  var url = URL.createObjectURL(blob)
+  var a = document.createElement('a')
+  a.href = url
+  a.download = '客户跟进备份-' + tsName() + '.json'
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(function () { URL.revokeObjectURL(url) }, 3000)
+  toast('已下载，请发到微信"文件传输助手"保存')
+}
+function exportCopy() {
+  copyText(JSON.stringify(db, null, 2), function () { toast('已复制，去微信"文件传输助手"粘贴保存') })
+}
+function importFromFile(input) {
+  var f = input.files && input.files[0]
+  if (!f) return
+  var r = new FileReader()
+  r.onload = function () { doImport(String(r.result)) }
+  r.readAsText(f)
+  input.value = ''
+}
+function importFromText() {
+  doImport(document.getElementById('import-text').value.trim())
+}
+function doImport(text) {
+  if (!text) { toast('请先选择文件或粘贴内容'); return }
+  var data
+  try { data = JSON.parse(text) } catch (e) { alert('导入失败：内容不是本工具导出的备份'); return }
+  if (!data || !Array.isArray(data.customers) || !Array.isArray(data.followups)) {
+    alert('导入失败：备份格式不对')
+    return
+  }
+  var byId = {}
+  db.customers.forEach(function (c) { byId[c.id] = c })
+  data.customers.forEach(function (c) {
+    if (byId[c.id]) Object.assign(byId[c.id], c)
+    else { byId[c.id] = c; db.customers.push(c) }
+  })
+  var fIds = {}
+  db.followups.forEach(function (f) { fIds[f.id] = true })
+  data.followups.forEach(function (f) { if (!fIds[f.id]) db.followups.push(f) })
+  save()
+  var t = document.getElementById('import-text')
+  if (t) t.value = ''
+  alert('导入成功：合并客户 ' + data.customers.length + ' 条、跟进记录 ' + data.followups.length + ' 条')
+  location.hash = '#/today'
+}
+function clearAllData() {
+  if (!confirm('确定清空全部客户和跟进记录？此操作不可恢复！')) return
+  if (!confirm('再次确认：真的要清空吗？建议先做备份。')) return
+  db = { customers: [], followups: [] }
+  save()
+  toast('已清空')
+  location.hash = '#/today'
+}
+
+// ==================== 启动 ====================
+router()
+</script>
+</body>
+</html>
